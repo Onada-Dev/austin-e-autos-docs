@@ -1,0 +1,30 @@
+# AustinEAutos Content Engine v2.0
+
+Automated social media content pipeline for AustinEAutos — a pre-owned vehicle dealership in Round Rock, TX specializing in EVs and hybrids.
+
+## What This System Does
+
+Every morning at 8:00 AM, the Content Engine automatically:
+
+1. **Scans** the AustinEAutos website for inventory changes
+2. **Detects** new arrivals, price drops, and still-available vehicles
+3. **Writes** social media copy for Instagram, Facebook, X, TikTok, and Reels using AI
+4. **Generates** a branded image for each post
+5. **Emails** everything for human review before publishing
+6. **Logs** all content to a database for tracking and analytics
+
+## Documentation
+
+- **[Product Requirements (PRD)](PRD.md)** — What the system does, why it exists, and how it works
+- **[Architecture](ARCHITECTURE.md)** — Technical design, pipeline flow, infrastructure, and data model
+- **[Brand Voice (SOUL)](SOUL.md)** — Brand identity guide that shapes all generated content
+
+## Status
+
+**v2.0 — In Development**
+
+This is a full rebuild replacing the v1.0 no-code pipeline (Make.com + Google Sheets + Apify + Placid + Gmail) with a professional-grade Next.js application.
+
+---
+
+*Built by [Onada Bros](mailto:bryan@onadabros.com)*
