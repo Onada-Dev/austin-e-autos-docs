@@ -21,9 +21,11 @@ Every morning at 8:00 AM, the Content Engine automatically:
 
 ## Status
 
-**v2.0 — In Development**
+**v2.0 — Live in Production** (deployed February 2026)
 
-This is a full rebuild replacing the v1.0 no-code pipeline (Make.com + Google Sheets + Apify + Placid + Gmail) with a professional-grade Next.js application.
+Full rebuild replacing the v1.0 no-code pipeline (Make.com + Google Sheets + Apify + Placid + Gmail) with a professional-grade Next.js application. The pipeline runs daily at 2 PM UTC (8 AM CST), scraping ~93 vehicles and generating AI-powered social media content.
+
+**Live URL:** [austin-e-autos-app.vercel.app](https://austin-e-autos-app.vercel.app)
 
 ---
 

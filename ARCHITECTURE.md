@@ -2,6 +2,7 @@
 # AustinEAutos Content Engine v2.0
 
 **Stack:** Next.js 14 / TypeScript / Prisma / Supabase / Inngest / Vercel
+**Status:** Live in Production — [austin-e-autos-app.vercel.app](https://austin-e-autos-app.vercel.app)
 
 ---
 
@@ -175,6 +176,17 @@ austin-e-autos-app/
 ├── inngest.config.ts     # Inngest client setup
 └── .github/workflows/    # CI (lint, typecheck, test)
 ```
+
+---
+
+## Deployment Notes
+
+Key lessons from production deployment:
+
+- **Lazy client initialization** — SDK clients (OpenAI, Resend) must not be created at module scope in Next.js. Vercel's build step imports all modules for page data collection, triggering env validation before runtime env vars exist. Use lazy getter functions instead.
+- **Apify authentication** — The Apify REST API uses `?token=` query parameters, not `Authorization: Bearer` headers.
+- **Vercel Blob store** — Must be created as **Public** (not Private) to support `access: 'public'` uploads. Images need public URLs for email embedding and social media use.
+- **Env var changes require redeploy** — Updating environment variables on Vercel does not take effect until a new deployment is created.
 
 ---
 
