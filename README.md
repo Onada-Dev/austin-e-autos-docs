@@ -11,7 +11,8 @@ Every morning at 8:00 AM, the Content Engine automatically:
 3. **Writes** social media copy for Instagram, Facebook, X, TikTok, and Reels using AI
 4. **Generates** a branded image for each post
 5. **Emails** everything for human review before publishing
-6. **Logs** all content to a database for tracking and analytics
+6. **Distributes** scheduled posts to Metricool for 4 social platforms
+7. **Logs** all content to a database for tracking and analytics
 
 ## Documentation
 
@@ -23,7 +24,7 @@ Every morning at 8:00 AM, the Content Engine automatically:
 
 **v2.0 — Live in Production** (deployed February 2026)
 
-Full rebuild replacing the v1.0 no-code pipeline (Make.com + Google Sheets + Apify + Placid + Gmail) with a professional-grade Next.js application. The pipeline runs daily at 2 PM UTC (8 AM CST), scraping ~93 vehicles and generating AI-powered social media content.
+Full rebuild replacing the v1.0 no-code pipeline (Make.com + Google Sheets + Apify + Placid + Gmail) with a professional-grade Next.js application. The pipeline runs daily at 2 PM UTC (8 AM CST), scraping ~92 vehicles and generating AI-powered social media content. Now includes automated social media distribution via Metricool across Instagram, Facebook, X, and TikTok.
 
 **Live URL:** [austin-e-autos-app.vercel.app](https://austin-e-autos-app.vercel.app)
 
