@@ -1,5 +1,5 @@
 # Architecture
-# AustinEAutos Content Engine v2.0
+# AustinEAutos Content Engine v2.1
 
 **Stack:** Next.js 14 / TypeScript / Prisma / Supabase / Inngest / Vercel
 **Status:** Live in Production — [austin-e-autos-app.vercel.app](https://austin-e-autos-app.vercel.app)
@@ -16,7 +16,7 @@ The Content Engine is a serverless Next.js application hosted on Vercel. It runs
 │                                                               │
 │   Next.js App (App Router)                                    │
 │   ├── API Routes (pipeline trigger, health check)             │
-│   ├── Image Generation (Satori → PNG → Vercel Blob)           │
+│   ├── Image Generation (Creatomate → PNG → Vercel Blob)       │
 │   └── Inngest Handler (receives + executes step functions)    │
 │                                                               │
 └───────┬──────────┬──────────────┬─────────────────────────────┘
@@ -77,7 +77,7 @@ The core pipeline runs as an Inngest step function. Each step is independently r
    │  a. GENERATE CONTENT — GPT-4o structured JSON       │
    │     │                  5 platform captions           │
    │     ▼                                               │
-   │  b. GENERATE IMAGE — Satori 1200x1200 PNG           │
+   │  b. GENERATE IMAGE — Creatomate 1200x1200 PNG        │
    │     │                Upload to Vercel Blob CDN      │
    │     ▼                                               │
    │  c. LOG POST — Insert Post record                   │
@@ -105,7 +105,7 @@ Inserts a `PipelineRun` record with `triggerType: "scheduled"` (or `"manual"`) a
 Calls the Apify REST API to fetch the latest dataset from actor `89fz853XvNkAPXanb`. Each scraped vehicle is validated against a Zod schema. Invalid records are logged and skipped. Returns ~92 valid vehicles.
 
 **3. Compare Inventory** (`src/pipeline/comparator.ts`)
-Fetches all active vehicles from the database and builds a stock-number lookup map. For each scraped vehicle:
+Fetches all vehicles from the database (including inactive) and builds a stock-number lookup map. For each scraped vehicle:
 - **Not in DB** → classified as `NEW_ARRIVAL`, inserted into the database
 - **Price decreased** → classified as `PRICE_DROP`, price updated, old price recorded in `PriceHistory`
 - **Photos upgraded** (had < 3 images, now has >= 3, not yet posted) → reclassified as `NEW_ARRIVAL` — this catches vehicles that initially had placeholder images from the manufacturer
@@ -124,7 +124,7 @@ Filters out `STILL_AVAILABLE` vehicles (no content needed). Filters out vehicles
 Calls OpenAI GPT-4o with structured JSON output mode. The system prompt combines the SOUL.md brand voice with platform-specific formatting instructions. A single API call produces copy for all 5 platforms (Instagram, Facebook, X, TikTok, Reels). The response is validated against a Zod schema.
 
 **6b. Generate Image** (`src/pipeline/image-generator.ts`)
-Uses Satori (HTML/CSS → SVG) and `@vercel/og` (SVG → PNG) to render a branded 1200x1200 image. The template includes the vehicle's photo, name, price, a content-type badge (e.g., "NEW ARRIVAL"), and a red brand bar (`#db2121`). The resulting PNG is uploaded to Vercel Blob and the public CDN URL is returned.
+Uses Creatomate's RenderScript API to render a professional 1200x1200 branded image. The template (`src/templates/creatomate-templates.ts`) builds a JSON composition with: vehicle photo (top 60%, object-fit cover), gradient overlay for depth, content-type badge with drop shadow (e.g., "NEW ARRIVAL" in red, "PRICE DROP" in green, "SOLD" in charcoal), vehicle name in Montserrat Bold, price + mileage in accent color, and a branded footer bar with the dealer logo and website URL. Creatomate renders the image server-side (~3-5 seconds), the result is downloaded from Creatomate's CDN and re-uploaded to Vercel Blob for permanent storage. Falls back to Satori/@vercel/og rendering when `CREATOMATE_API_KEY` is not configured.
 
 **6c. Log Post** (`src/pipeline/post-logger.ts`)
 Inserts a `Post` record with all 5 platform captions, the image URL, content type, and link to the `PipelineRun`. Updates the vehicle's posting flags (`postedNewArrival` or `postedPriceDrop`) to prevent duplicate posts.
@@ -146,13 +146,13 @@ Sets `status: "completed"`, records `completedAt` timestamp, `postsGenerated` co
 Fetches the latest dataset from Apify's REST API. The Apify actor (pre-existing) crawls austineautos.com and extracts vehicle details. Each record is validated against a Zod schema before passing downstream. Authentication uses `?token=` query parameter (not Bearer header).
 
 ### Comparator (`src/pipeline/comparator.ts`)
-The core business logic. Queries all active vehicles from the database and compares them against the scraped data by stock number. Handles four classification paths: new arrival, price drop, photo upgrade (placeholder → real), and still available. Deactivates vehicles missing from the scrape. Records price history for drops. All database operations run in a Prisma transaction.
+The core business logic. Queries all vehicles from the database (including inactive, to prevent unique constraint errors when deactivated vehicles reappear) and compares them against the scraped data by stock number. Handles four classification paths: new arrival, price drop, photo upgrade (placeholder → real), and still available. Reactivates inactive vehicles that reappear in inventory. Deactivates active vehicles missing from the scrape. Records price history for drops. All database operations run in a Prisma transaction.
 
 ### Content Generator (`src/pipeline/content-generator.ts`)
 Calls OpenAI GPT-4o with structured JSON output mode. The system prompt combines the SOUL.md brand voice with platform-specific formatting instructions. Each call produces copy for all 5 platforms in a single request, validated against a Zod schema. Uses varied openings to avoid repetitive posts.
 
 ### Image Generator (`src/pipeline/image-generator.ts`)
-Uses Satori (HTML/CSS → SVG) and `@vercel/og` (SVG → PNG) to render a branded 1200x1200 image. The template includes the vehicle's photo, name, price, a content type badge, and a red brand bar (`#db2121`). The resulting PNG is uploaded to Vercel Blob and the public URL is stored.
+Uses Creatomate's RenderScript API for professional image generation. Renders a branded 1200x1200 PNG with vehicle photo, gradient overlay, content-type badge (with drop shadow), vehicle details in Montserrat Bold, and a branded footer. Content-type color variants: NEW_ARRIVAL (red `#db2121`), PRICE_DROP (green `#16a34a`), JUST_SOLD (charcoal `#333333`). Falls back to Satori/@vercel/og when Creatomate is not configured. The template is defined in `src/templates/creatomate-templates.ts`; the Satori fallback is in `src/templates/vehicle-image.tsx`.
 
 ### Post Logger (`src/pipeline/post-logger.ts`)
 Inserts a `Post` record in the database with all generated content and the image URL. Updates the vehicle's posting flags (`postedNewArrival`, `postedPriceDrop`) to prevent duplicate posts.
@@ -282,6 +282,7 @@ austin-e-autos-app/
 │   │   ├── apify.ts           #   Apify REST API client
 │   │   ├── db.ts              #   Prisma client singleton
 │   │   ├── env.ts             #   Zod-validated environment variables
+│   │   ├── creatomate.ts      #   Creatomate image rendering client (lazy init)
 │   │   ├── metricool.ts       #   Metricool scheduling API client
 │   │   ├── openai.ts          #   OpenAI GPT-4o client (lazy init)
 │   │   └── resend.ts          #   Resend email client (lazy init)
@@ -290,14 +291,15 @@ austin-e-autos-app/
 │   │   ├── scraper.ts         #   Apify inventory scraper
 │   │   ├── comparator.ts      #   Vehicle classification + DB sync
 │   │   ├── content-generator.ts #   GPT-4o content generation
-│   │   ├── image-generator.ts #   Satori image rendering + Blob upload
+│   │   ├── image-generator.ts #   Creatomate/Satori image rendering + Blob upload
 │   │   ├── post-logger.ts     #   Post DB insert + vehicle flag updates
 │   │   ├── email-sender.ts    #   Resend approval email
 │   │   ├── distributor.ts     #   Metricool social media distribution
 │   │   └── dead-mans-switch.ts #   Daily health check
-│   ├── templates/             # React components
+│   ├── templates/             # Templates
 │   │   ├── approval-email.tsx #   React Email approval template
-│   │   └── post-image.tsx     #   Satori image template
+│   │   ├── creatomate-templates.ts #   Creatomate RenderScript JSON builder
+│   │   └── vehicle-image.tsx  #   Satori image template (fallback)
 │   ├── prompts/               # GPT-4o prompts
 │   │   ├── system-prompt.ts   #   Base system prompt with SOUL.md
 │   │   └── content-types.ts   #   Per-content-type prompt builders
@@ -341,6 +343,7 @@ All environment variables are validated at runtime via Zod in `src/lib/env.ts`. 
 
 | Variable | Default | Description |
 |----------|---------|-------------|
+| `CREATOMATE_API_KEY` | — | Creatomate API key (enables professional image rendering) |
 | `METRICOOL_API_TOKEN` | — | Metricool API auth token |
 | `METRICOOL_USER_ID` | — | Metricool user ID |
 | `METRICOOL_BLOG_ID` | — | Metricool blog/brand ID |
@@ -356,6 +359,7 @@ All environment variables are validated at runtime via Zod in `src/lib/env.ts`. 
 | Service | Purpose | Authentication | API |
 |---------|---------|----------------|-----|
 | **Apify** | Inventory scraping | `?token=` query param | REST — fetch latest dataset |
+| **Creatomate** | Professional image rendering | `Authorization: Bearer` | `POST /v1/renders` (RenderScript JSON) |
 | **OpenAI** | AI content generation | API key in header | Chat completions (GPT-4o, JSON mode) |
 | **Resend** | Approval emails | API key in header | Send transactional email |
 | **Vercel Blob** | Image CDN storage | Read/write token | Upload PNG, get public URL |
@@ -395,12 +399,13 @@ Three trigger mechanisms, all managed via Inngest:
 | Vercel Pro | ~$20 |
 | Supabase | ~$25 |
 | Metricool Advanced | $45 |
+| Creatomate Essential | $41 |
 | OpenAI GPT-4o | ~$5-10 |
 | Apify | ~$10 |
 | Inngest | Free tier |
 | Resend | ~$1-2 |
 | Sentry | Free tier |
-| **Total** | **~$120-155/mo** |
+| **Total** | **~$160-195/mo** |
 
 ---
 
@@ -408,7 +413,9 @@ Three trigger mechanisms, all managed via Inngest:
 
 Key lessons from production deployment:
 
-- **Lazy client initialization** — SDK clients (OpenAI, Resend) must not be created at module scope in Next.js. Vercel's build step imports all modules for page data collection, triggering env validation before runtime env vars exist. Use lazy getter functions instead.
+- **Lazy client initialization** — SDK clients (OpenAI, Resend, Creatomate) must not be created at module scope in Next.js. Vercel's build step imports all modules for page data collection, triggering env validation before runtime env vars exist. Use lazy getter functions instead.
+- **Creatomate SDK import** — The `creatomate` npm package has no default export. Must use `import { Client } from 'creatomate'`, not `import Creatomate from 'creatomate'`.
+- **Comparator unique constraint** — The comparator must query all vehicles (including inactive) for its stock-number lookup map. If only active vehicles are queried, deactivated vehicles that reappear in inventory cause a unique constraint error on `stockNumber` during insert.
 - **Apify authentication** — The Apify REST API uses `?token=` query parameters, not `Authorization: Bearer` headers.
 - **Vercel Blob store** — Must be created as **Public** (not Private) to support `access: 'public'` uploads. Images need public URLs for email embedding and social media use.
 - **Env var changes require redeploy** — Updating environment variables on Vercel does not take effect until a new deployment is created.

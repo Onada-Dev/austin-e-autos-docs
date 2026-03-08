@@ -1,7 +1,7 @@
 # Product Requirements Document
-# AustinEAutos Content Engine v2.0
+# AustinEAutos Content Engine v2.1
 
-**Version:** 2.0
+**Version:** 2.1
 **Date:** February 2026
 **Status:** Live in Production
 
@@ -82,10 +82,12 @@ All content follows the [Brand Voice (SOUL)](SOUL.md) guide — no high-pressure
 - Varied openings to avoid repetitive posts
 
 ### Branded Image Generation
-- Self-built using Satori and @vercel/og (no external API dependency)
-- 1200x1200 PNG with vehicle photo, name, price, and dealership branding
-- Brand red (#db2121) accent bar
+- Professional rendering via Creatomate API ($41/mo Essential plan, 2,000 renders/month)
+- 1200x1200 PNG with vehicle photo, gradient overlay, content-type badge, vehicle details, and branded footer
+- Content-type color variants: NEW_ARRIVAL (red), PRICE_DROP (green), JUST_SOLD (charcoal)
+- Dealer logo and website URL in branded footer bar
 - Stored on Vercel Blob CDN
+- Falls back to Satori/@vercel/og when Creatomate is not configured
 
 ### Approval Workflow
 - Branded HTML email sent via Resend
@@ -116,7 +118,7 @@ All content follows the [Brand Voice (SOUL)](SOUL.md) guide — no high-pressure
 | Database | PostgreSQL via Supabase + Prisma ORM |
 | Background Jobs | Inngest (serverless cron, retries, step functions) |
 | AI | OpenAI GPT-4o (structured JSON output) |
-| Image Generation | Satori + @vercel/og |
+| Image Generation | Creatomate Essential (Satori/@vercel/og fallback) |
 | Email | Resend + React Email |
 | Scraping | Apify (existing actor) |
 | Image Storage | Vercel Blob |
@@ -131,12 +133,13 @@ All content follows the [Brand Voice (SOUL)](SOUL.md) guide — no high-pressure
 | Vercel Pro | ~$20 |
 | Supabase | ~$25 |
 | Metricool Advanced | $45 |
+| Creatomate Essential | $41 |
 | OpenAI GPT-4o | ~$5-10 |
 | Apify | ~$10 |
 | Inngest | Free tier |
 | Resend | ~$1-2 |
 | Sentry | Free tier |
-| **Total** | **~$120-155/mo** |
+| **Total** | **~$160-195/mo** |
 
 ---
 
@@ -148,7 +151,7 @@ All content follows the [Brand Voice (SOUL)](SOUL.md) guide — no high-pressure
 | Posts generated per day | 2 (configurable) |
 | Content approval rate | 80%+ approved without edits |
 | Time from inventory change to email | < 10 minutes |
-| Monthly operating cost | < $160 |
+| Monthly operating cost | < $200 |
 | Image generation success rate | 100% |
 
 ---
